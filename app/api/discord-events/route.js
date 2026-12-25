@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
+import { requireMember } from "../../../lib/session";
 
 /* ── Caché en memoria (evita spam a Discord) ── */
 let _cache = null;
@@ -8,8 +7,8 @@ let _rateLimitedUntil = 0;
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutos
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { denied } = await requireMember();
+  if (denied) return denied;
 
   const botToken = process.env.DISCORD_BOT_TOKEN;
   const guildId  = process.env.DISCORD_GUILD_ID;

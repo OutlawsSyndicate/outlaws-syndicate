@@ -1,10 +1,9 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "../../auth/[...nextauth]/route";
+import { requireMember } from "../../../../lib/session";
 import { updateItem, deleteItem } from "../../../../lib/inventory-db";
 
 export async function PUT(request, { params }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { session, denied } = await requireMember();
+  if (denied) return denied;
 
   const id = parseInt(params.id, 10);
   const body = await request.json();
@@ -30,8 +29,8 @@ export async function PUT(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { session, denied } = await requireMember();
+  if (denied) return denied;
 
   const id = parseInt(params.id, 10);
   const ok = await deleteItem(id, session.user.id);

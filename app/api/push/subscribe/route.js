@@ -1,12 +1,9 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "../../auth/[...nextauth]/route";
+import { requireMember } from "../../../../lib/session";
 import { supabase } from "../../../../lib/supabase";
 
 export async function POST(req) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { session, denied } = await requireMember();
+  if (denied) return denied;
 
   try {
     const { subscription } = await req.json();
@@ -43,10 +40,8 @@ export async function POST(req) {
 }
 
 export async function DELETE(req) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { session, denied } = await requireMember();
+  if (denied) return denied;
 
   try {
     const { endpoint } = await req.json();
@@ -54,7 +49,8 @@ export async function DELETE(req) {
     const { error } = await supabase
       .from("push_subscriptions")
       .delete()
-      .eq("endpoint", endpoint);
+      .eq("endpoint", endpoint)
+      .eq("user_id", session.user.id);
 
     if (error) {
       console.error("Supabase push unsubscribe error:", error);

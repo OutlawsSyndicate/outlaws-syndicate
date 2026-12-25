@@ -14,6 +14,9 @@ const RANK_MAP = [
 
 const NOVATO_RANK = { name: "NOVATO", icon: "🎯", color: "#94a3b8" };
 
+/* La pertenencia se comprueba al entrar; pasado este tiempo hay que volver a hacerlo */
+const MEMBERSHIP_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
 async function fetchGuildMember(accessToken) {
   const guildId = process.env.DISCORD_GUILD_ID;
   if (!guildId) return null;
@@ -62,6 +65,7 @@ export const authOptions = {
           : token.picture;
         token.rank = resolveRank(member?.roles ?? []);
         token.inGuild = !!member;
+        token.guildCheckedAt = Date.now();
       }
       return token;
     },
@@ -70,7 +74,9 @@ export const authOptions = {
       session.user.callsign = token.callsign ?? session.user.name;
       session.user.avatar   = token.avatar   ?? session.user.image;
       session.user.rank     = token.rank     ?? NOVATO_RANK;
-      session.user.inGuild  = token.inGuild  ?? false;
+      const fresh = Date.now() - (token.guildCheckedAt ?? 0) < MEMBERSHIP_MAX_AGE;
+      session.user.inGuild      = token.inGuild === true && fresh;
+      session.user.guildExpired = !fresh;
       return session;
     },
   },

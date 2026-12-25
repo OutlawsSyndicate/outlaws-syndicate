@@ -668,7 +668,8 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState("inicio");
 
   /* Map NextAuth session → member shape the rest of the UI expects */
-  const member = session?.user
+  const outsider = session?.user && !session.user.inGuild ? session.user : null;
+  const member = session?.user && !outsider
     ? {
         callsign: session.user.callsign ?? session.user.name,
         role:     session.user.rank?.name ?? "NOVATO",
@@ -755,6 +756,13 @@ export default function Home() {
 
         {status === "loading" ? (
           <span className="text-gray-700 text-xs font-mono animate-pulse">VERIFICANDO...</span>
+        ) : outsider ? (
+          <button
+            onClick={() => signOut({ callbackUrl: "/" })}
+            className="text-xs font-mono text-gray-600 hover:text-outlaw-orange border border-outlaw-border hover:border-outlaw-orange/40 px-3 py-1.5 transition-colors"
+          >
+            SALIR
+          </button>
         ) : member ? (
           <div className="flex items-center gap-3">
             {member.avatar && (
@@ -796,6 +804,34 @@ export default function Home() {
       )}
 
       <main className="relative min-h-screen grid-bg pt-[52px]">
+
+        {/* ── LOGGED IN, NOT A MEMBER ─────────────── */}
+        {outsider && (
+          <section role="status" className="max-w-2xl mx-auto mt-10 px-6">
+            <div className="hud-panel clip-panel bg-outlaw-panel/40 border border-outlaw-orange/40 p-6 text-center">
+              <p className="font-display text-lg text-gray-100 mb-2">
+                {outsider.guildExpired ? "Vuelve a entrar para confirmar tu acceso" : "Zona solo para miembros"}
+              </p>
+              <p className="text-gray-500 text-xs font-mono mb-5">
+                {outsider.guildExpired
+                  ? "Cada cierto tiempo comprobamos que sigues en el Discord del Sindicato."
+                  : "No hemos podido confirmar que tu cuenta esté en el Discord del Sindicato. Únete y vuelve a entrar."}
+              </p>
+              <div className="flex items-center justify-center gap-3 flex-wrap">
+                {!outsider.guildExpired && (
+                  <a href="https://discord.gg/GNN6j7WZNg" target="_blank" rel="noopener noreferrer"
+                    className="font-mono text-xs px-5 py-2 border border-gray-600 text-gray-400 hover:border-outlaw-orange hover:text-outlaw-orange transition-colors">
+                    UNIRSE AL DISCORD
+                  </a>
+                )}
+                <button onClick={() => signIn("discord")}
+                  className="font-mono text-xs px-5 py-2 border border-outlaw-orange text-outlaw-orange hover:bg-outlaw-orange hover:text-outlaw-bg transition-colors">
+                  VOLVER A ENTRAR
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ── PRIVATE AREA (when logged in) ──────── */}
         {member && (
