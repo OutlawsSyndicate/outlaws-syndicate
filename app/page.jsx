@@ -667,6 +667,12 @@ export default function Home() {
   const [showLogin, setShowLogin] = useState(false);
   const [activeTab, setActiveTab] = useState("inicio");
 
+  /* NextAuth vuelve a la portada con ?error=<código> si falla el inicio de sesión */
+  const [loginError, setLoginError] = useState(null);
+  useEffect(() => {
+    setLoginError(new URLSearchParams(window.location.search).get("error"));
+  }, []);
+
   /* Map NextAuth session → member shape the rest of the UI expects */
   const outsider = session?.user && !session.user.inGuild ? session.user : null;
   const member = session?.user && !outsider
@@ -805,6 +811,23 @@ export default function Home() {
 
       <main className="relative min-h-screen grid-bg pt-[52px]">
 
+        {/* ── LOGIN FAILED ────────────────────────── */}
+        {loginError && status === "unauthenticated" && (
+          <section role="alert" className="max-w-2xl mx-auto mt-10 px-6">
+            <div className="hud-panel clip-panel bg-outlaw-panel/40 border border-outlaw-orange/40 p-6 text-center">
+              <p className="font-display text-lg text-gray-100 mb-2">No se ha podido iniciar sesión</p>
+              <p className="text-gray-500 text-xs font-mono mb-5">
+                El acceso con Discord no se ha completado. Vuelve a intentarlo y, si sigue igual,
+                envía este código a un oficial: {loginError.slice(0, 40)}
+              </p>
+              <button onClick={() => signIn("discord", { callbackUrl: "/" })}
+                className="font-mono text-xs px-5 py-2 border border-outlaw-orange text-outlaw-orange hover:bg-outlaw-orange hover:text-outlaw-bg transition-colors">
+                VOLVER A INTENTAR
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* ── LOGGED IN, NOT A MEMBER ─────────────── */}
         {outsider && (
           <section role="status" className="max-w-2xl mx-auto mt-10 px-6">
@@ -830,7 +853,7 @@ export default function Home() {
                     UNIRSE AL DISCORD
                   </a>
                 )}
-                <button onClick={() => signIn("discord")}
+                <button onClick={() => signIn("discord", { callbackUrl: "/" })}
                   className="font-mono text-xs px-5 py-2 border border-outlaw-orange text-outlaw-orange hover:bg-outlaw-orange hover:text-outlaw-bg transition-colors">
                   VOLVER A ENTRAR
                 </button>
