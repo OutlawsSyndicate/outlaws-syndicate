@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "../../auth/[...nextauth]/route";
+import { requireMember } from "../../../../lib/session";
 import { matchTechnicalName } from "../../../../lib/items-library";
 
 /**
@@ -9,8 +8,8 @@ import { matchTechnicalName } from "../../../../lib/items-library";
  * Mapea un nombre técnico del juego al item amigable de la librería
  */
 export async function POST(request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { denied } = await requireMember();
+  if (denied) return denied;
 
   const body = await request.json();
   const { technicalName } = body;

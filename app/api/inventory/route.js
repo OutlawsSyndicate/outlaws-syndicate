@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
+import { requireMember } from "../../../lib/session";
 import {
   getInventoryByUser,
   findExistingItem,
@@ -9,16 +8,16 @@ import {
 } from "../../../lib/inventory-db";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { session, denied } = await requireMember();
+  if (denied) return denied;
 
   const items = await getInventoryByUser(session.user.id);
   return Response.json({ items: mapAllToFrontend(items) });
 }
 
 export async function POST(request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { session, denied } = await requireMember();
+  if (denied) return denied;
 
   const body = await request.json();
   if (!body.name?.trim()) return Response.json({ error: "Name required" }, { status: 400 });

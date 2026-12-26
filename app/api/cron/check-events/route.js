@@ -1,5 +1,8 @@
 import { supabase } from "../../../../lib/supabase";
 import { sendPushToAll } from "../../../../lib/push";
+import { requireMember } from "../../../../lib/session";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Check for new Discord events and send push notifications.
@@ -11,8 +14,16 @@ import { sendPushToAll } from "../../../../lib/push";
  *  - Scheduled task (every 10 min)
  *
  * Safe to call frequently — uses known_events table to prevent duplicate notifications.
+ *
+ * With CRON_SECRET set, only members and callers sending "Authorization: Bearer <secret>"
+ * can use it. Vercel Cron sends that header by itself.
  */
-export async function GET() {
+export async function GET(request) {
+  const secret = process.env.CRON_SECRET;
+  if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
+    const { denied } = await requireMember();
+    if (denied) return denied;
+  }
 
   const botToken = process.env.DISCORD_BOT_TOKEN;
   const guildId  = process.env.DISCORD_GUILD_ID;
@@ -39,15 +50,7 @@ export async function GET() {
 
     const discordEvents = await res.json();
 
-    // 2. Get known event IDs and reminded event IDs from Supabase
-    const { data: knownEvents } = await supabase
-      .from("known_events")
-      .select("event_id, reminded");
-
-    const knownIds   = new Set((knownEvents || []).map((e) => e.event_id));
-    const remindedIds = new Set((knownEvents || []).filter((e) => e.reminded).map((e) => e.event_id));
-
-    // 3. Get all push subscriptions (needed for both new events and reminders)
+    // 2. Get all push subscriptions (needed for both new events and reminders)
     const { data: subs } = await supabase
       .from("push_subscriptions")
       .select("endpoint, p256dh, auth");
@@ -61,23 +64,23 @@ export async function GET() {
     const allExpired = [];
 
     // ── A. New event notifications ──────────────────────────────────────
-    const newEvents = discordEvents.filter(
-      (ev) => !knownIds.has(ev.id) && (ev.status === 1 || ev.status === 2)
-    );
+    // Insert first and notify only what was really inserted: if the table cannot be
+    // written, or another call got there before, nothing is sent.
+    const activeEvents = discordEvents.filter((ev) => ev.status === 1 || ev.status === 2);
+    let newEvents = [];
 
-    if (newEvents.length > 0) {
-      // Save new event IDs
-      await supabase
+    if (activeEvents.length > 0) {
+      const { data: inserted, error } = await supabase
         .from("known_events")
         .upsert(
-          newEvents.map((ev) => ({
-            event_id:   ev.id,
-            event_name: ev.name,
-            reminded:   false,
-            created_at: new Date().toISOString(),
-          })),
-          { onConflict: "event_id" }
-        );
+          activeEvents.map((ev) => ({ event_id: ev.id, event_name: ev.name })),
+          { onConflict: "event_id", ignoreDuplicates: true }
+        )
+        .select("event_id");
+      if (error) throw new Error(`known_events: ${error.message}`);
+
+      const insertedIds = new Set(inserted.map((e) => e.event_id));
+      newEvents = activeEvents.filter((ev) => insertedIds.has(ev.id));
 
       if (subscriptions.length > 0) {
         for (const ev of newEvents) {
@@ -104,14 +107,27 @@ export async function GET() {
     const now = Date.now();
     const FIFTEEN_MIN = 15 * 60 * 1000;
 
-    const upcomingEvents = discordEvents.filter((ev) => {
+    let upcomingEvents = discordEvents.filter((ev) => {
       if (ev.status !== 1) return false; // only scheduled (not yet active)
-      if (remindedIds.has(ev.id)) return false; // already reminded
       const startMs = new Date(ev.scheduled_start_time).getTime();
       const timeUntilStart = startMs - now;
       // Remind if event starts within the next 15 minutes (but not already past)
       return timeUntilStart > 0 && timeUntilStart <= FIFTEEN_MIN;
     });
+
+    if (upcomingEvents.length > 0) {
+      // Mark first, and remind only the ones that were not marked yet
+      const { data: marked, error } = await supabase
+        .from("known_events")
+        .update({ reminded: true })
+        .in("event_id", upcomingEvents.map((ev) => ev.id))
+        .eq("reminded", false)
+        .select("event_id");
+      if (error) throw new Error(`known_events: ${error.message}`);
+
+      const markedIds = new Set(marked.map((e) => e.event_id));
+      upcomingEvents = upcomingEvents.filter((ev) => markedIds.has(ev.id));
+    }
 
     if (upcomingEvents.length > 0 && subscriptions.length > 0) {
       for (const ev of upcomingEvents) {
@@ -133,21 +149,6 @@ export async function GET() {
         const { sent, expired } = await sendPushToAll(subscriptions, payload);
         totalPushed += sent;
         allExpired.push(...expired);
-      }
-
-      // Mark events as reminded
-      for (const ev of upcomingEvents) {
-        await supabase
-          .from("known_events")
-          .upsert(
-            {
-              event_id:   ev.id,
-              event_name: ev.name,
-              reminded:   true,
-              created_at: new Date().toISOString(),
-            },
-            { onConflict: "event_id" }
-          );
       }
     }
 

@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
+import { requireMember } from "../../../lib/session";
 import { searchLibrary, getLibraryStats } from "../../../lib/items-library";
 
 /**
@@ -7,8 +6,8 @@ import { searchLibrary, getLibraryStats } from "../../../lib/items-library";
  * Busca items en la base de datos maestra (Supabase)
  */
 export async function GET(request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const { denied } = await requireMember();
+  if (denied) return denied;
 
   const { searchParams } = new URL(request.url);
   const query  = searchParams.get("q")      || "";
