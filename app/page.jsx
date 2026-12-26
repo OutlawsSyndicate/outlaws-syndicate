@@ -130,7 +130,7 @@ function LoginModal({ onClose }) {
   );
 }
 
-const DISCORD_INVITE = "JxTEA7FC";
+const DISCORD_INVITE = "GNN6j7WZNg";
 const DISCORD_URL    = `https://discord.gg/${DISCORD_INVITE}`;
 
 /* ── Discord Events panel ── */
@@ -810,15 +810,21 @@ export default function Home() {
           <section role="status" className="max-w-2xl mx-auto mt-10 px-6">
             <div className="hud-panel clip-panel bg-outlaw-panel/40 border border-outlaw-orange/40 p-6 text-center">
               <p className="font-display text-lg text-gray-100 mb-2">
-                {outsider.guildExpired ? "Vuelve a entrar para confirmar tu acceso" : "Zona solo para miembros"}
+                {outsider.guildExpired
+                  ? "Vuelve a entrar para confirmar tu acceso"
+                  : outsider.guildReason === "unavailable"
+                    ? "No hemos podido comprobar tu acceso"
+                    : "Zona solo para miembros"}
               </p>
               <p className="text-gray-500 text-xs font-mono mb-5">
                 {outsider.guildExpired
                   ? "Cada cierto tiempo comprobamos que sigues en el Discord del Sindicato."
-                  : "No hemos podido confirmar que tu cuenta esté en el Discord del Sindicato. Únete y vuelve a entrar."}
+                  : outsider.guildReason === "unavailable"
+                    ? "No es cosa de tu cuenta: ha fallado la consulta a Discord. Vuelve a intentarlo y, si sigue igual, avisa a un oficial."
+                    : `Has entrado como ${outsider.name}, y esa cuenta no está en el Discord del Sindicato. Únete o cambia de cuenta en Discord, y vuelve a entrar.`}
               </p>
               <div className="flex items-center justify-center gap-3 flex-wrap">
-                {!outsider.guildExpired && (
+                {!outsider.guildExpired && outsider.guildReason !== "unavailable" && (
                   <a href="https://discord.gg/GNN6j7WZNg" target="_blank" rel="noopener noreferrer"
                     className="font-mono text-xs px-5 py-2 border border-gray-600 text-gray-400 hover:border-outlaw-orange hover:text-outlaw-orange transition-colors">
                     UNIRSE AL DISCORD
