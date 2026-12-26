@@ -33,6 +33,8 @@ export const authOptions = {
     DiscordProvider({
       clientId:     process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      /* Discord añade este valor (iss) a su respuesta; sin declararlo, se rechaza el inicio de sesión */
+      issuer:       "https://discord.com",
       authorization: {
         params: {
           scope: "identify email guilds.members.read",
